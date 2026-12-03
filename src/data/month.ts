@@ -65,7 +65,12 @@ export function fixedStatus(f: FixedExpense, month: Month, payment?: FixedPaymen
 }
 
 export function useMonthData(month: Month): MonthData | undefined {
-  return useLiveQuery(async () => {
+  return useLiveQuery(() => loadMonthData(month), [month]);
+}
+
+/** Reads and calculates everything for one month (used by screens and the Excel export). */
+export async function loadMonthData(month: Month): Promise<MonthData> {
+  {
     const [from, to] = monthRange(month);
     const [categories, transactions, fixedAll, payments, incomes, extraIncome, budgetRows, anyTx] = await Promise.all([
       db.categories.orderBy('order').toArray(),
@@ -121,7 +126,7 @@ export function useMonthData(month: Month): MonthData | undefined {
       hasSalary: incomes.length > 0,
       isBrandNew: incomes.length === 0 && fixedAll.length === 0 && anyTx === 0,
     } satisfies MonthData;
-  }, [month]);
+  }
 }
 
 export const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);

@@ -7,15 +7,18 @@ import { addMonths, currentMonth, dateFieldLabel, dayMonth, monthShort, todayISO
 import { colorVar } from '../lib/palette';
 import { useApp } from '../ui/app-context';
 import { MoneyInput, MonthGrid, useMoneyField } from '../ui/common';
-import { ChevronRight, Lock, Plus } from '../ui/icons';
+import { Check, ChevronRight, Lock, Plus, Warning } from '../ui/icons';
 import { Sheet, SheetHead } from '../ui/Sheet';
+import { BackupSheet, ExportSheet, useRestore } from './BackupSheets';
 
 export default function Settings() {
   const { push, confirm, toast } = useApp();
   const salary = useLiveQuery(() => db.incomeSources.toArray().then((a) => a[0] ?? null), []);
   const extras = useLiveQuery(() => db.extraIncome.orderBy('date').reverse().limit(5).toArray(), []);
   const categories = useLiveQuery(() => db.categories.orderBy('order').toArray(), []);
-  const [sheet, setSheet] = useState<'salary' | 'extra' | null>(null);
+  const lastBackup = useLiveQuery(() => db.meta.get('lastBackup').then((m) => (m?.value as number) ?? null), []);
+  const [sheet, setSheet] = useState<'salary' | 'extra' | 'backup' | 'export' | null>(null);
+  const restore = useRestore();
 
   const active = (categories ?? []).filter((c) => !c.archived);
   const cur = currentMonth();
@@ -68,15 +71,10 @@ export default function Settings() {
       <div className="group">
         <div className="section-label">Backup &amp; export</div>
         <div className="list">
-          <div className="row" style={{ minHeight: 48, gap: 10 }}>
-            <span className="warn" style={{ fontSize: 15, fontWeight: 500 }}>No backup yet</span>
-          </div>
-          {['Back up all data', 'Export monthly report (Excel)', 'Restore from backup'].map((label) => (
-            <div key={label} className="row" style={{ color: 'var(--text3)' }}>
-              <span className="grow">{label}</span>
-              <span style={{ fontSize: 13 }}>Coming next</span>
-            </div>
-          ))}
+          <BackupStatus last={lastBackup} />
+          <button className="row" onClick={() => setSheet('backup')}><span className="grow">Back up all data</span><ChevronRight size={16} className="chev" /></button>
+          <button className="row" onClick={() => setSheet('export')}><span className="grow">Export monthly report (Excel)</span><ChevronRight size={16} className="chev" /></button>
+          <button className="row danger" onClick={restore}><span className="grow">Restore from backup</span></button>
         </div>
       </div>
 
@@ -90,6 +88,24 @@ export default function Settings() {
 
       {sheet === 'salary' && <SalarySheet salary={salary ?? undefined} onClose={() => setSheet(null)} />}
       {sheet === 'extra' && <ExtraIncomeSheet onClose={() => setSheet(null)} />}
+      {sheet === 'backup' && <BackupSheet onClose={() => setSheet(null)} />}
+      {sheet === 'export' && <ExportSheet onClose={() => setSheet(null)} />}
+    </div>
+  );
+}
+
+/** "Last backup: 12 days ago" — turns into a warning after 30 days. */
+function BackupStatus({ last }: { last?: number | null }) {
+  if (last === undefined) return <div className="row" style={{ minHeight: 48 }} />;
+  const days = last ? Math.floor((Date.now() - last) / 86_400_000) : null;
+  const stale = days === null || days > 30;
+  const when = days === null ? '' : days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`;
+  return (
+    <div className="row" style={{ minHeight: 48, gap: 10, background: stale ? 'var(--warn-soft)' : undefined }}>
+      {stale ? <Warning size={18} className="warn" /> : <Check size={18} stroke={2} className="ok" />}
+      <span className={stale ? 'warn' : 'ok'} style={{ flex: 1, fontSize: 15, fontWeight: 500 }}>
+        {days === null ? 'No backup yet — back up now' : `Last backup: ${when}${stale ? ' — back up now' : ''}`}
+      </span>
     </div>
   );
 }

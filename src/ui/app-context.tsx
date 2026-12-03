@@ -19,6 +19,7 @@ interface ConfirmOptions {
   confirm: string;
   destructive?: boolean;
   warningIcon?: boolean;
+  noCancel?: boolean; // a simple message with only an OK button
 }
 
 interface AppApi {
@@ -109,7 +110,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
               {dialog.message && <div className="msg">{dialog.message}</div>}
             </div>
             <button className={dialog.destructive ? 'destructive' : 'primary'} onClick={() => answer(true)}>{dialog.confirm}</button>
-            <button onClick={() => answer(false)}>Cancel</button>
+            {!dialog.noCancel && <button onClick={() => answer(false)}>Cancel</button>}
           </div>
         </div>,
         document.body,

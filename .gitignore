@@ -5,3 +5,4 @@ dev-dist
 
 # Design reference files (kept local, not published)
 design/
+tsconfig.tsbuildinfo
