@@ -1,0 +1,114 @@
+/* Temporary neutral styling — replaced when the designs arrive. */
+:root {
+  --bg: #f5f5f7;
+  --surface: #ffffff;
+  --text: #111111;
+  --muted: #6b7280;
+  --accent: #111111;
+  --border: #e5e7eb;
+  --tabbar-h: 56px;
+  color-scheme: light;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none; /* no rubber-band bounce of the whole app */
+}
+
+/* iOS zooms into inputs with text smaller than 16px — prevent that. */
+input, select, textarea, button { font: inherit; font-size: 16px; }
+
+.app { min-height: 100dvh; }
+
+.content {
+  padding: calc(env(safe-area-inset-top) + 12px) 16px
+    calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 88px);
+}
+
+h1 { font-size: 28px; margin: 8px 0 16px; }
+
+.card {
+  background: var(--surface);
+  border-radius: 16px;
+  padding: 16px;
+  margin-bottom: 12px;
+}
+.card p { margin: 4px 0; }
+.card ul { margin: 8px 0 0; padding-left: 20px; line-height: 1.7; }
+.muted { color: var(--muted); font-size: 14px; }
+
+.month-switcher {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--surface);
+  border-radius: 12px;
+  padding: 4px;
+  margin-bottom: 12px;
+  font-weight: 600;
+}
+.month-switcher button {
+  border: 0;
+  background: none;
+  width: 44px;
+  height: 44px;
+  font-size: 24px;
+  color: var(--text);
+}
+
+.tabbar {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  display: flex;
+  height: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+  padding-bottom: env(safe-area-inset-bottom);
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-top: 1px solid var(--border);
+}
+.tabbar button {
+  flex: 1;
+  border: 0;
+  background: none;
+  font-size: 12px;
+  color: var(--muted);
+}
+.tabbar button.active { color: var(--accent); font-weight: 600; }
+
+.fab {
+  position: fixed;
+  right: 20px;
+  bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 16px);
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  border: 0;
+  background: var(--accent);
+  color: #fff;
+  font-size: 30px;
+  line-height: 1;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
+}
+
+.update-banner {
+  position: fixed;
+  left: 16px; right: 16px;
+  top: calc(env(safe-area-inset-top) + 8px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: #111;
+  color: #fff;
+}
+.update-banner span { flex: 1; font-size: 14px; }
+.update-banner button { border: 0; border-radius: 8px; padding: 6px 10px; background: #fff; color: #111; font-size: 14px; }
+.update-banner button:last-child { background: transparent; color: #fff; }
