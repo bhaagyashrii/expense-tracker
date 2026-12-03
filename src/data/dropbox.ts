@@ -39,9 +39,12 @@ const b64url = (b: Uint8Array) => toB64(b).replace(/\+/g, '-').replace(/\//g, '_
 
 /** Step 1: returns the Dropbox page to open. Remembers the secret verifier for step 2. */
 export async function startSignIn(): Promise<string> {
-  const verifier = b64url(randomBytes(48));
+  // Reuse a recent sign-in session, so a code copied from Dropbox still works
+  // even if iOS closed and reopened Pocki in the meantime.
+  const saved = (await db.meta.get('dropboxVerifier'))?.value as { v: string; at: number } | undefined;
+  const verifier = saved && Date.now() - saved.at < 10 * 60_000 ? saved.v : b64url(randomBytes(48));
   const challenge = b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
-  await db.meta.put({ key: 'dropboxVerifier', value: verifier });
+  await db.meta.put({ key: 'dropboxVerifier', value: { v: verifier, at: saved?.v === verifier ? saved.at : Date.now() } });
   const q = new URLSearchParams({
     client_id: APP_KEY, response_type: 'code', token_access_type: 'offline',
     code_challenge: challenge, code_challenge_method: 'S256',
@@ -51,8 +54,8 @@ export async function startSignIn(): Promise<string> {
 
 /** Step 2: exchanges the pasted code for a long-lived refresh token. */
 export async function finishSignIn(code: string): Promise<{ refreshToken: string; accessToken: string; expiresAt: number }> {
-  const verifier = (await db.meta.get('dropboxVerifier'))?.value as string | undefined;
-  if (!verifier) throw new Error('Please tap “Open Dropbox” again.');
+  const verifier = ((await db.meta.get('dropboxVerifier'))?.value as { v: string } | undefined)?.v;
+  if (!verifier) throw new Error('Please close this and start the setup again.');
   const res = await fetch('https://api.dropboxapi.com/oauth2/token', {
     method: 'POST',
     body: new URLSearchParams({ code: code.trim(), grant_type: 'authorization_code', client_id: APP_KEY, code_verifier: verifier }),

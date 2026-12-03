@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { db } from '../db';
 import { runBackup } from '../data/autobackup';
 import { parseBackup, restoreBackup } from '../data/backup';
@@ -70,12 +70,18 @@ function Setup({ onClose }: { onClose: () => void }) {
   const [restorable, setRestorable] = useState<string | null>(null); // decrypted JSON from Dropbox
   const [pending, setPending] = useState<DropboxConn | null>(null); // connection saved after the restore choice
 
-  const open = async () => {
-    setError('');
-    const url = await startSignIn();
-    window.open(url, '_blank');
-    setStep('code');
-  };
+  // iOS only opens a new window if it happens immediately on a tap, so the
+  // sign-in link is prepared in advance and the button is a plain link.
+  const [authUrl, setAuthUrl] = useState<string | null>(null);
+  useEffect(() => { startSignIn().then(setAuthUrl).catch((e) => setError((e as Error).message)); }, []);
+  const opened = () => { setError(''); setStep('code'); };
+  const OpenLink = ({ again }: { again?: boolean }) => (
+    <a className={again ? 'btn text' : 'btn'} href={authUrl ?? undefined} target="_blank" rel="noopener noreferrer"
+      aria-disabled={!authUrl} onClick={(e) => { if (!authUrl) e.preventDefault(); else opened(); }}
+      style={{ textDecoration: 'none', ...(again ? { color: 'var(--accent)' } : {}), ...(!authUrl ? { opacity: .45 } : {}) }}>
+      {authUrl ? (again ? 'Open Dropbox again' : 'Open Dropbox') : 'Preparing…'}
+    </a>
+  );
 
   const submitCode = async () => {
     setBusy(true); setError('');
@@ -150,7 +156,7 @@ function Setup({ onClose }: { onClose: () => void }) {
             It can only see its own folder (<b style={{ color: 'var(--text)' }}>Apps › Pocki</b>), never your other files.
           </div>
           <Steps items={['Tap Open Dropbox and sign in', 'Tap Allow, then Copy the code it shows', 'Come back here, paste it, and choose a password']} />
-          <button className="btn" onClick={open}>Open Dropbox</button>
+          <OpenLink />
         </>
       )}
 
@@ -163,7 +169,7 @@ function Setup({ onClose }: { onClose: () => void }) {
           </label>
           {error && <div className="bad" style={{ fontSize: 14 }}>{error}</div>}
           <button className="btn" disabled={code.trim().length < 10 || busy} onClick={submitCode}>{busy ? 'Connecting…' : 'Continue'}</button>
-          <button className="btn text" style={{ color: 'var(--accent)' }} onClick={open}>Open Dropbox again</button>
+          <OpenLink again />
         </>
       )}
 
