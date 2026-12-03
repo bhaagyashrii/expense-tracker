@@ -1,6 +1,7 @@
 import Dexie, { type EntityTable } from 'dexie';
 import type { Paise } from './lib/money';
 import type { ISODate, Month } from './lib/month';
+import type { ColorName } from './lib/palette';
 
 /*
  * DATA MODEL
@@ -20,7 +21,7 @@ export interface AmountChange {
 export interface Category {
   id: string;
   name: string;
-  color: string;
+  color: ColorName;
   order: number;
   archived: boolean; // archived = hidden from pickers, kept in history
 }
@@ -71,11 +72,14 @@ export interface ExtraIncome {
   note: string;
 }
 
-/** A budget for a category, applying from `from` until a later entry replaces it. */
+/**
+ * A budget for a category, applying from `from` until a later entry replaces it.
+ * amount = null means "no budget from this month on" (budget removed).
+ */
 export interface Budget {
   categoryId: string;
   from: Month;
-  amount: Paise;
+  amount: Paise | null;
 }
 
 export interface Meta {
@@ -95,7 +99,7 @@ export const db = new Dexie('expense-tracker') as Dexie & {
 };
 
 // Only fields we search or sort by are listed here; all fields are still saved.
-db.version(1).stores({
+const SCHEMA = {
   categories: 'id, order',
   transactions: 'id, date, categoryId',
   fixedExpenses: 'id',
@@ -104,30 +108,55 @@ db.version(1).stores({
   extraIncome: 'id, date',
   budgets: '[categoryId+from], categoryId',
   meta: 'key',
-});
+};
+
+db.version(1).stores(SCHEMA);
+
+// v2: category colours change from hex codes to palette names (for dark mode).
+const HEX_TO_NAME: Record<string, ColorName> = {
+  '#6366f1': 'sky', '#f59e0b': 'coral', '#ec4899': 'rose',
+  '#0ea5e9': 'teal', '#10b981': 'green', '#64748b': 'slate',
+};
+db.version(2).stores(SCHEMA).upgrade((tx) =>
+  tx.table('categories').toCollection().modify((c: { color: string }) => {
+    if (c.color.startsWith('#')) c.color = HEX_TO_NAME[c.color.toLowerCase()] ?? 'slate';
+  }),
+);
 
 export const newId = () => crypto.randomUUID();
 
-/** The amount in force for a given month, or undefined if none applies yet. */
-export function amountForMonth(changes: AmountChange[], month: Month): Paise | undefined {
-  let result: AmountChange | undefined;
+/**
+ * The amount in force for a given month. Uses the latest change on or before
+ * that month; before the first change, the first amount applies.
+ */
+export function amountForMonth(changes: AmountChange[], month: Month): Paise {
+  let best: AmountChange | undefined;
+  let earliest: AmountChange | undefined;
   for (const c of changes) {
-    if (c.from <= month && (!result || c.from > result.from)) result = c;
+    if (!earliest || c.from < earliest.from) earliest = c;
+    if (c.from <= month && (!best || c.from > best.from)) best = c;
   }
-  return result?.amount;
+  return (best ?? earliest)?.amount ?? 0;
+}
+
+/** The budget in force for a category in a month, or null if none. */
+export function budgetForMonth(budgets: Budget[], month: Month): Paise | null {
+  let best: Budget | undefined;
+  for (const b of budgets) if (b.from <= month && (!best || b.from > best.from)) best = b;
+  return best?.amount ?? null;
 }
 
 /** Whether a recurring item (fixed expense / income) is active in a month. */
 export const isActiveIn = (item: { startMonth: Month; endMonth?: Month }, month: Month) =>
   item.startMonth <= month && (!item.endMonth || month <= item.endMonth);
 
-const DEFAULT_CATEGORIES: [string, string][] = [
-  ['Personal', '#6366f1'],
-  ['Food & Eating Out', '#f59e0b'],
-  ['Shopping', '#ec4899'],
-  ['Travel', '#0ea5e9'],
-  ['Health & Fitness', '#10b981'],
-  ['Miscellaneous', '#64748b'],
+const DEFAULT_CATEGORIES: [string, ColorName][] = [
+  ['Personal', 'sky'],
+  ['Food & Eating Out', 'coral'],
+  ['Shopping', 'rose'],
+  ['Travel', 'teal'],
+  ['Health & Fitness', 'green'],
+  ['Miscellaneous', 'slate'],
 ];
 
 /** First launch: create default categories. Runs once, then never again. */
