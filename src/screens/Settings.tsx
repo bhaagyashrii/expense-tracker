@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { BACKUP_REMINDER_DAYS, isStandalone, storageProtected } from '../lib/environment';
 import { db, amountForMonth, type ExtraIncome, type IncomeSource } from '../db';
 import { addExtraIncome, deleteExtraIncome, saveSalary } from '../data/actions';
 import { formatINR } from '../lib/money';
@@ -82,6 +83,7 @@ export default function Settings() {
         <div className="section-label">About</div>
         <div className="list">
           <div className="row" style={{ minHeight: 50 }}><span className="grow">Version</span><span className="faint">{__APP_VERSION__}</span></div>
+          <StorageRow />
           <div className="row muted" style={{ minHeight: 50, gap: 10, fontSize: 15 }}><Lock size={18} className="accent" />Your data is stored only on this iPhone.</div>
         </div>
       </div>
@@ -94,11 +96,29 @@ export default function Settings() {
   );
 }
 
-/** "Last backup: 12 days ago" — turns into a warning after 30 days. */
+/** Where Pocki is running and whether iOS protects its storage. */
+function StorageRow() {
+  const [prot, setProt] = useState<boolean | null | undefined>(undefined);
+  useEffect(() => { storageProtected().then(setProt); }, []);
+  const standalone = isStandalone();
+  return (
+    <div className="row" style={{ minHeight: 56 }}>
+      <span className="grow">
+        Storage
+        <span className="sub">{standalone ? 'Home Screen app' : 'Browser tab — data is separate from the Home Screen app'}</span>
+      </span>
+      <span style={{ fontSize: 15, fontWeight: 500, color: prot ? 'var(--ok)' : prot === false ? 'var(--warn)' : 'var(--text3)' }}>
+        {prot === undefined ? '…' : prot ? 'Protected' : prot === false ? 'Not protected' : 'Unknown'}
+      </span>
+    </div>
+  );
+}
+
+/** "Last backup: 12 days ago" — turns into a warning after 7 days. */
 function BackupStatus({ last }: { last?: number | null }) {
   if (last === undefined) return <div className="row" style={{ minHeight: 48 }} />;
   const days = last ? Math.floor((Date.now() - last) / 86_400_000) : null;
-  const stale = days === null || days > 30;
+  const stale = days === null || days >= BACKUP_REMINDER_DAYS;
   const when = days === null ? '' : days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`;
   return (
     <div className="row" style={{ minHeight: 48, gap: 10, background: stale ? 'var(--warn-soft)' : undefined }}>

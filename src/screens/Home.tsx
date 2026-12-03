@@ -4,6 +4,7 @@ import { dayLabel, dayMonth, monthName } from '../lib/month';
 import { useApp } from '../ui/app-context';
 import { Bar, CategoryTile, Dot, MonthSwitcher, SectionHead } from '../ui/common';
 import { Check, ChevronRight, Wallet } from '../ui/icons';
+import Notices from '../ui/Notices';
 
 export default function Home() {
   const { month } = useApp();
@@ -13,6 +14,7 @@ export default function Home() {
   return (
     <div className="screen">
       <MonthSwitcher />
+      <Notices hasData={!d.isBrandNew} />
       {d.isBrandNew ? <Welcome />
         : d.timing === 'future' && d.transactions.length === 0 ? <FutureEmpty d={d} />
         : <Dashboard d={d} />}
