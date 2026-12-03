@@ -30,6 +30,14 @@ interface BackupFile {
 }
 
 export async function createBackup(): Promise<{ file: File; counts: BackupData }> {
+  const { json, data } = await backupJSON();
+  const [y, m, d] = todayISO().split('-');
+  const name = `pocki-backup-${Number(d)}-${new Date(+y, +m - 1, 1).toLocaleString('en-IN', { month: 'short' })}-${y}.json`;
+  return { file: new File([json], name, { type: 'application/json' }), counts: data };
+}
+
+/** The full backup as JSON text (also used, encrypted, for Dropbox). */
+export async function backupJSON(): Promise<{ json: string; data: BackupData }> {
   const data: BackupData = await db.transaction('r', [db.categories, db.transactions, db.fixedExpenses, db.fixedPayments, db.incomeSources, db.extraIncome, db.budgets], async () => ({
     categories: await db.categories.toArray(),
     transactions: await db.transactions.toArray(),
@@ -44,9 +52,7 @@ export async function createBackup(): Promise<{ file: File; counts: BackupData }
     note: 'Pocki backup. Amounts are in paise (₹1 = 100). Restore it from Settings → Restore from backup.',
     data,
   };
-  const [y, m, d] = todayISO().split('-');
-  const name = `pocki-backup-${Number(d)}-${new Date(+y, +m - 1, 1).toLocaleString('en-IN', { month: 'short' })}-${y}.json`;
-  return { file: new File([JSON.stringify(body)], name, { type: 'application/json' }), counts: data };
+  return { json: JSON.stringify(body), data };
 }
 
 export const markBackedUp = () => db.meta.put({ key: 'lastBackup', value: Date.now() });

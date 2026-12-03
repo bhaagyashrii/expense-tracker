@@ -11,6 +11,7 @@ import { MoneyInput, MonthGrid, useMoneyField } from '../ui/common';
 import { Check, ChevronRight, Lock, Plus, Warning } from '../ui/icons';
 import { Sheet, SheetHead } from '../ui/Sheet';
 import { BackupSheet, ExportSheet, useRestore } from './BackupSheets';
+import DropboxSheet, { DropboxRow } from './DropboxSheet';
 
 export default function Settings() {
   const { push, confirm, toast } = useApp();
@@ -18,7 +19,7 @@ export default function Settings() {
   const extras = useLiveQuery(() => db.extraIncome.orderBy('date').reverse().limit(5).toArray(), []);
   const categories = useLiveQuery(() => db.categories.orderBy('order').toArray(), []);
   const lastBackup = useLiveQuery(() => db.meta.get('lastBackup').then((m) => (m?.value as number) ?? null), []);
-  const [sheet, setSheet] = useState<'salary' | 'extra' | 'backup' | 'export' | null>(null);
+  const [sheet, setSheet] = useState<'salary' | 'extra' | 'backup' | 'export' | 'dropbox' | null>(null);
   const restore = useRestore();
 
   const active = (categories ?? []).filter((c) => !c.archived);
@@ -73,6 +74,7 @@ export default function Settings() {
         <div className="section-label">Backup &amp; export</div>
         <div className="list">
           <BackupStatus last={lastBackup} />
+          <DropboxRow onOpen={() => setSheet('dropbox')} />
           <button className="row" onClick={() => setSheet('backup')}><span className="grow">Back up all data</span><ChevronRight size={16} className="chev" /></button>
           <button className="row" onClick={() => setSheet('export')}><span className="grow">Export monthly report (Excel)</span><ChevronRight size={16} className="chev" /></button>
           <button className="row danger" onClick={restore}><span className="grow">Restore from backup</span></button>
@@ -92,6 +94,7 @@ export default function Settings() {
       {sheet === 'extra' && <ExtraIncomeSheet onClose={() => setSheet(null)} />}
       {sheet === 'backup' && <BackupSheet onClose={() => setSheet(null)} />}
       {sheet === 'export' && <ExportSheet onClose={() => setSheet(null)} />}
+      {sheet === 'dropbox' && <DropboxSheet onClose={() => setSheet(null)} />}
     </div>
   );
 }

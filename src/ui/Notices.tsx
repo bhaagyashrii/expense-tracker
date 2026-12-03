@@ -16,10 +16,14 @@ export default function Notices({ hasData }: { hasData: boolean }) {
   const [protectedState, setProtected] = useState<boolean | null | undefined>(undefined);
   const [backingUp, setBackingUp] = useState(false);
   const meta = useLiveQuery(async () => {
-    const [last, snooze, storageAck] = await Promise.all([
+    const [last, snooze, storageAck, dbx, dbxStatus] = await Promise.all([
       db.meta.get('lastBackup'), db.meta.get('backupSnoozeUntil'), db.meta.get('storageWarningSeen'),
+      db.meta.get('dropbox'), db.meta.get('dropboxStatus'),
     ]);
-    return { last: last?.value as number | undefined, snooze: (snooze?.value as number) ?? 0, storageAck: !!storageAck };
+    return {
+      last: last?.value as number | undefined, snooze: (snooze?.value as number) ?? 0, storageAck: !!storageAck,
+      dropboxOn: !!dbx, dropboxBroken: !!(dbxStatus?.value as { needsReconnect?: boolean } | undefined)?.needsReconnect,
+    };
   }, []);
 
   useEffect(() => { storageProtected().then(setProtected); }, []);
@@ -38,6 +42,15 @@ export default function Notices({ hasData }: { hasData: boolean }) {
     );
   }
 
+  // Dropbox auto-backup stopped working (access removed).
+  if (meta.dropboxOn && meta.dropboxBroken) {
+    notices.push(
+      <Notice key="dropbox" tone="bad" title="Dropbox auto-backup stopped">
+        Dropbox no longer accepts Pocki’s access. Go to <b>Settings → Auto-backup to Dropbox</b> to set it up again.
+      </Notice>,
+    );
+  }
+
   // 2. Backup reminder (only once there's something worth backing up).
   const days = meta.last ? Math.floor((Date.now() - meta.last) / DAY) : null;
   if (hasData && (days === null || days >= BACKUP_REMINDER_DAYS) && Date.now() > meta.snooze) {
@@ -46,7 +59,9 @@ export default function Notices({ hasData }: { hasData: boolean }) {
         title={days === null ? 'You haven’t backed up yet' : `Last backup was ${days} days ago`}
         onDismiss={() => db.meta.put({ key: 'backupSnoozeUntil', value: Date.now() + DAY })}
         action={{ label: 'Back up now', onClick: () => setBackingUp(true) }}>
-        Your data lives only on this iPhone. A backup in iCloud Drive keeps it safe if the app is removed or the phone is lost.
+        {meta.dropboxOn
+          ? 'Dropbox auto-backup hasn’t managed to save recently. Open Pocki while online, or back up manually.'
+          : <>Your data lives only on this phone. Back up now, or turn on <b>Auto-backup to Dropbox</b> in Settings so it happens by itself.</>}
       </Notice>,
     );
   }
